@@ -108,11 +108,8 @@ app/
 tests/          pytest suite (in-memory SQLite per test)
 ```
 
-## Testing and CI
-
-The tests cover the workflow rules (single review, resubmission only after rework), the metric
-calculations and input validation. Every push and pull request runs `pytest` in GitHub Actions
-(`.github/workflows/ci.yml`).
+calculations and input validation. Every push and pull request runs `pytest` and builds the Docker
+image in GitHub Actions (`.github/workflows/ci.yml`), so a broken Dockerfile fails the build.
 
 ## Design notes
 
