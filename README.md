@@ -39,8 +39,28 @@ Open <http://127.0.0.1:8000/docs> to try the endpoints.
 docker compose up --build
 ```
 
-The API is then available on <http://localhost:8000>. The database URL is read from the `DATABASE_URL`
-environment variable (SQLite is used when it is not set).
+The API is then available on <http://localhost:8000>. The database schema is created by Alembic
+migrations, which run automatically when the container starts. The database URL is read from the
+`DATABASE_URL` environment variable (SQLite is used when it is not set).
+
+## Database migrations
+
+The schema is managed with [Alembic](https://alembic.sqlalchemy.org/) instead of `create_all()` at startup.
+
+```bash
+docker compose up --build                       # applies all migrations on start
+docker compose exec api alembic current         # shows the applied revision (0001 (head))
+docker compose exec api alembic check           # fails if the models and migrations differ
+```
+
+To change the schema, edit `app/models.py`, then generate and review a new revision:
+
+```bash
+docker compose exec api alembic revision --autogenerate -m "describe the change"
+docker compose exec api alembic upgrade head
+```
+
+`alembic check` proves that the migration history produces exactly the schema the models describe.
 
 ## Example workflow
 
@@ -99,15 +119,20 @@ Example metrics response:
 
 ```
 app/
-  main.py       application, error handlers, startup
+  main.py       application and error handlers
   routes.py     HTTP endpoints
   services.py   business rules and metrics (no HTTP code)
   models.py     SQLAlchemy models
   schemas.py    Pydantic request/response models
   database.py   engine, session, DATABASE_URL handling
+alembic/        migration environment and versions (0001 = initial schema)
+alembic.ini     Alembic configuration
 tests/          pytest suite (in-memory SQLite per test)
 ```
 
+## Testing and CI
+
+The tests cover the workflow rules (single review, resubmission only after rework), the metric
 calculations and input validation. Every push and pull request runs `pytest` and builds the Docker
 image in GitHub Actions (`.github/workflows/ci.yml`), so a broken Dockerfile fails the build.
 
@@ -121,7 +146,6 @@ image in GitHub Actions (`.github/workflows/ci.yml`), so a broken Dockerfile fai
 ## Roadmap
 
 - Authentication and reviewer/annotator roles
-- Database migrations with Alembic
 - Pagination and filtering on list endpoints
 - Metrics over time (weekly trends)
 
