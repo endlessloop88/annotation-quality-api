@@ -1,18 +1,8 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from . import models  # noqa: F401  (importing registers the tables)
-from .database import Base, engine
 from .routes import router
 from .services import ConflictError, NotFoundError
-
-
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    yield
 
 
 app = FastAPI(
@@ -22,7 +12,6 @@ app = FastAPI(
         "Tracks data-annotation tasks, submissions and reviews, and reports quality "
         "metrics (approval rate, rework rate, average score) per annotator and project."
     ),
-    lifespan=lifespan,
 )
 app.include_router(router)
 
