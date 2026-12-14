@@ -81,6 +81,9 @@ curl -X POST localhost:8000/submissions/1/review -H "Content-Type: application/j
 # 4. read the quality metrics
 curl localhost:8000/annotators/1/metrics
 curl localhost:8000/projects/sentiment/metrics
+
+# 5. rank reviewers (SQL window function), only those with at least 2 reviews
+curl "localhost:8000/reviewers/stats?min_reviews=2"
 ```
 
 Example metrics response:
@@ -91,6 +94,17 @@ Example metrics response:
   "accepted": 2, "rework": 1, "rejected": 1, "pending": 0,
   "approval_rate": 50.0, "rework_rate": 25.0, "average_score": 55.0
 }
+```
+
+Example reviewer ranking response (`RANK() OVER (ORDER BY AVG(score) DESC)`; ties share a rank, and the `min_reviews` filter is applied before ranking):
+
+```json
+[
+  {"reviewer": "ayse", "reviews": 2, "accepted": 2, "rework": 0, "rejected": 0,
+   "approval_rate": 100.0, "average_score": 80.0, "rank": 1},
+  {"reviewer": "mehmet", "reviews": 2, "accepted": 0, "rework": 1, "rejected": 1,
+   "approval_rate": 0.0, "average_score": 30.0, "rank": 2}
+]
 ```
 
 ## Endpoints
@@ -106,6 +120,7 @@ Example metrics response:
 | GET | `/submissions/{id}` | Read a submission |
 | POST | `/submissions/{id}/review` | Review a submission once |
 | GET | `/projects/{project}/metrics` | Quality metrics for a project |
+| GET | `/reviewers/stats` | Reviewer ranking by average score (`?min_reviews=N`) |
 | GET | `/health` | Health check |
 
 ## Metric definitions
