@@ -85,3 +85,14 @@ class Metrics(BaseModel):
     approval_rate: float
     rework_rate: float
     average_score: float | None
+
+
+class ReviewerStats(BaseModel):
+    reviewer: str
+    reviews: int
+    accepted: int
+    rework: int
+    rejected: int
+    approval_rate: float
+    average_score: float
+    rank: int

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from . import schemas, services
@@ -56,3 +56,8 @@ def review_submission(
 @router.get("/projects/{project}/metrics", response_model=schemas.Metrics)
 def project_metrics(project: str, db: Session = Depends(get_db)):
     return services.project_metrics(db, project)
+
+
+@router.get("/reviewers/stats", response_model=list[schemas.ReviewerStats])
+def reviewer_stats(min_reviews: int = Query(1, ge=1), db: Session = Depends(get_db)):
+    return services.reviewer_stats(db, min_reviews)

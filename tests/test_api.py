@@ -17,10 +17,10 @@ def submit(client, task_id, annotator_id, content="positive"):
     )
 
 
-def review(client, submission_id, decision, score=80):
+def review(client, submission_id, decision, score=80, reviewer="reviewer1"):
     return client.post(
         f"/submissions/{submission_id}/review",
-        json={"reviewer": "reviewer1", "decision": decision, "score": score},
+        json={"reviewer": reviewer, "decision": decision, "score": score},
     )
 
 
@@ -154,3 +154,31 @@ def test_review_validation(client):
         json={"reviewer": "reviewer1", "decision": "maybe", "score": 50},
     )
     assert bad_decision.status_code == 422
+
+
+def test_reviewer_stats_are_ranked_by_average_score(client):
+    annotator_id = make_annotator(client)
+
+    plan = [
+        ("ayse", "accepted", 90),
+        ("ayse", "accepted", 70),
+        ("mehmet", "rework", 50),
+        ("mehmet", "rejected", 10),
+        ("can", "accepted", 100),
+    ]
+    for reviewer, decision, score in plan:
+        submission = submit(client, make_task(client), annotator_id).json()
+        review(client, submission["id"], decision, score, reviewer)
+
+    stats = client.get("/reviewers/stats").json()
+    assert [(s["reviewer"], s["rank"], s["average_score"]) for s in stats] == [
+        ("can", 1, 100.0),
+        ("ayse", 2, 80.0),
+        ("mehmet", 3, 30.0),
+    ]
+    assert stats[1]["approval_rate"] == 100.0
+    assert stats[2]["approval_rate"] == 0.0
+
+    # reviewers with fewer than 2 reviews are left out, ranks are recalculated
+    stats = client.get("/reviewers/stats", params={"min_reviews": 2}).json()
+    assert [(s["reviewer"], s["rank"]) for s in stats] == [("ayse", 1), ("mehmet", 2)]

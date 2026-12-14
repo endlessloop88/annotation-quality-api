@@ -1,6 +1,6 @@
 """Business rules. Kept separate from the HTTP layer so they are easy to test."""
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from . import models, schemas
@@ -182,3 +182,38 @@ def project_metrics(db: Session, project: str) -> dict:
     if not task_count:
         raise NotFoundError(f"Project '{project}' not found")
     return _metrics(db, [models.Task.project == project], join_task=True)
+
+
+def reviewer_stats(db: Session, min_reviews: int = 1) -> list[dict]:
+    """Per-reviewer statistics, ranked by average score (highest first).
+
+    The ranking is a SQL window function (RANK() OVER ...), so the database
+    does the work. Reviewers with fewer than `min_reviews` reviews are left out
+    before ranking.
+    """
+    reviews = func.count(models.Review.id)
+    accepted = func.sum(case((models.Review.decision == STATUS_ACCEPTED, 1), else_=0))
+    rework = func.sum(case((models.Review.decision == STATUS_REWORK, 1), else_=0))
+    rejected = func.sum(case((models.Review.decision == STATUS_REJECTED, 1), else_=0))
+    average = func.avg(models.Review.score)
+    position = func.rank().over(order_by=average.desc()).label("position")
+
+    query = (
+        select(models.Review.reviewer, reviews, accepted, rework, rejected, average, position)
+        .group_by(models.Review.reviewer)
+        .having(reviews >= min_reviews)
+        .order_by(position, models.Review.reviewer)
+    )
+    return [
+        {
+            "reviewer": name,
+            "reviews": total,
+            "accepted": acc,
+            "rework": rw,
+            "rejected": rj,
+            "approval_rate": round(acc / total * 100, 1),
+            "average_score": round(float(avg), 1),
+            "rank": place,
+        }
+        for name, total, acc, rw, rj, avg, place in db.execute(query).all()
+    ]
