@@ -168,3 +168,19 @@ image in GitHub Actions (`.github/workflows/ci.yml`), so a broken Dockerfile fai
 
 I designed the domain model and the review rules, and wrote the tests to match them. The code was
 written with AI-assisted tooling and reviewed and run locally by me.
+
+## Performance notes
+
+`reviews.reviewer` is indexed (Alembic migration `0002`). To see what the index does and does not help with, run the demo against the docker-compose PostgreSQL:
+
+    docker compose exec -T db psql -U postgres -d annotation < docs/explain_demo.sql
+
+Results on a local demo database with 100,000 reviews and about 500 reviewers (a small local test, not a production benchmark):
+
+| Query | Plan | Execution time |
+|---|---|---|
+| `WHERE reviewer = 'reviewer_7'`, no index | Seq Scan | 3.4 ms |
+| Same query, with index | Bitmap Index Scan | 0.14 ms |
+| `GROUP BY reviewer` over all rows (like `/reviewers/stats`) | Seq Scan | 13.8 ms |
+
+Takeaway: the index helps selective filters on one reviewer. A full aggregate over every reviewer still has to read the whole table, so the index does not change that plan.
