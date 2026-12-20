@@ -158,11 +158,17 @@ image in GitHub Actions (`.github/workflows/ci.yml`), so a broken Dockerfile fai
 - Metrics are aggregated with SQL (`COUNT`, `AVG`) instead of loading rows into Python.
 - A unique constraint on `(task_id, annotator_id, attempt)` protects the retry rule at database level.
 
-## Roadmap
 
-- Authentication and reviewer/annotator roles
-- Pagination and filtering on list endpoints
-- Metrics over time (weekly trends)
+## Known limitations and next steps
+
+- **No authentication yet.** Anyone who can reach the API can create reviews. Next: API-key or JWT
+  authentication with separate annotator and reviewer roles.
+- **List endpoints are not paginated.** Fine for a demo, not for large tables. Next: `limit`/`offset`
+  (or keyset) pagination and filters.
+- **Metrics are computed on request.** This is fine at this size. At larger scale they could be
+  precomputed (materialized view or scheduled job). See the performance notes for where an index
+  helps and where a full aggregate still scans the table.
+- **Metrics over time** (weekly trends) are not implemented.
 
 ## Development notes
 
